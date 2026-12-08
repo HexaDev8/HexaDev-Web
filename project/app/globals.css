@@ -128,6 +128,21 @@ body {
 }
 
 /* ============================================================================
+   Scroll-Scrubbed Hero Video Runway
+   ============================================================================ */
+.hero-video-runway {
+  min-block-size: 620px;
+  block-size: clamp(640px, 165dvh, 1400px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-video-runway {
+    block-size: auto;
+    min-block-size: 0;
+  }
+}
+
+/* ============================================================================
    Accessible Form Constraint Styling (:user-invalid only after interaction)
    ============================================================================ */
 input:user-invalid,
