@@ -1,0 +1,18 @@
+# HexaDev Solutions (HexaDev)
+
+> Tagline: Create the creativity
+> Core Pillars: Unique • Fast Delivery • 24x7 Support
+
+HexaDev Solutions is a full-stack software engineering and creative agency based in Sri Lanka serving clients worldwide. We build clean, scalable digital products and brand media under one roof.
+
+## Core Services
+- **Web Development & Web Designing**: Custom Next.js, React, and TypeScript websites, web applications, e-commerce platforms, and SEO/AEO/GEO-engineered landing pages.
+- **Mobile Application Development**: Cross-platform Android and iOS applications built with React Native and Flutter, featuring cloud sync, secure auth, and store deployment.
+- **Windows Desktop Applications**: Custom Windows business software including point-of-sale (POS), inventory control, billing, and enterprise operations tools.
+- **Graphic Designing & Brand UI**: Brand identity systems, flyers, print assets, social media kits, and Figma UI/UX designs.
+- **Video Editing & Motion Graphics**: Product launch reels, promotional explainers, motion graphics, and commercial post-production.
+
+## Direct Contact
+- **Phone**: +94 70 441 7871
+- **Email**: hexadevsolutions@gmail.com
+- **Website**: https://hexadevsolutions.com

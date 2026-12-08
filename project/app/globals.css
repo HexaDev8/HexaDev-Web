@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #0f1c20;
+  --bg-surface: #152429;
+  --bg-light: #f8faf9;
+  --brand-emerald: #00a859;
+  --brand-green: #009914;
+  --brand-slate: #132227;
+  --foreground: #f4f8f7;
+}
+
+@theme inline {
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-plus-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+/* ============================================================================
+   Adaptive Site Navigation (Modern Web Guidance: Popover + Anchor + ResizeObserver)
+   ============================================================================ */
+.header-inner > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.site-header.is-measuring * {
+  transition: none !important;
+}
+
+.site-header .menu-button {
+  anchor-name: --hexadev-menu-button;
+}
+
+.site-header .site-menu {
+  position: fixed;
+  inset: auto;
+  inset-block-start: 4.75rem;
+  inset-block-start: anchor(--hexadev-menu-button bottom);
+  inset-inline-end: 1rem;
+  inline-size: min(82dvw, 22rem);
+  max-inline-size: calc(100dvw - 2rem);
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 6rem);
+  margin-block-start: 0.625rem;
+  padding: 0.75rem;
+  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: #132227;
+  box-shadow: 0 24px 50px -15px rgba(0, 0, 0, 0.65);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  z-index: 60;
+}
+
+@supports not selector(:popover-open) {
+  .site-header [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.site-header .site-menu:not(:is(:popover-open, .\:popover-open)) {
+  display: none;
+}
+
+.site-header.is-wide .menu-button {
+  display: none;
+}
+
+.site-header.is-wide .site-menu {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+  inline-size: auto;
+  max-inline-size: none;
+  block-size: auto;
+  max-block-size: none;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.site-header.is-wide .site-menu::backdrop {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-header:not(.is-wide) .site-menu {
+    transition:
+      opacity 0.2s ease,
+      translate 0.2s ease,
+      display 0.2s ease,
+      overlay 0.2s ease;
+    transition-behavior: allow-discrete;
+  }
+
+  .site-header:not(.is-wide) .site-menu:is(:popover-open, .\:popover-open) {
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+  }
+}
+
+/* ============================================================================
+   Accessible Form Constraint Styling (:user-invalid only after interaction)
+   ============================================================================ */
+input:user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: #f87171;
+}
+
+/* ============================================================================
+   Capabilities Marquee Ticker (WCAG 2.2.2 Pause + Reduced Motion safe)
+   ============================================================================ */
+@keyframes hexadev-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-track {
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ticker-track {
+    animation: hexadev-marquee 26s linear infinite;
+  }
+  .ticker-track.is-paused {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    flex-wrap: wrap;
+    width: auto;
+    justify-content: center;
+  }
+}
