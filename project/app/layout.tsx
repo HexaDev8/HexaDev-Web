@@ -72,7 +72,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable} min-h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-[#0F1C20] text-[#F4F8F7]">
         {children}

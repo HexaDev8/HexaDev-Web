@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SITE_CONFIG } from "@/src/data/site-config";
 import { ActionPillButton } from "@/src/components/ui/ActionPillButton";
+import { HexagonBadge } from "@/src/components/ui/HexagonBadge";
 import { HexagonIcon } from "@/src/components/ui/IconPrimitives";
 import { VideoRevealCard } from "@/src/components/ui/hero/VideoRevealCard";
 
+interface HeroVideoStageProps {
+  headerSlot: ReactNode;
+}
+
 /**
- * Scroll-scrubbed video stage for the Hero section.
- * Starts at frame 0 when the site loads, smoothly advances hero-video.mp4
- * as the user scrolls through the sticky runway, and progressively reveals
- * HexaDev service & capability content cards.
+ * Full-screen (100dvw x 100dvh) scroll-scrubbed hero video stage.
+ * Displays the closed laptop clearly on initial load (t = 0) against a matching
+ * light studio canvas, scrubs smoothly via seek-safe currentTime updates on scroll,
+ * and progressively reveals HexaDev capability cards and CTAs as the laptop opens.
  */
-export function HeroVideoStage() {
+export function HeroVideoStage({ headerSlot }: HeroVideoStageProps) {
   const runwayRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [scrollStage, setScrollStage] = useState<0 | 1 | 2 | 3>(0);
@@ -44,38 +50,48 @@ export function HeroVideoStage() {
     let currentProgress = 0;
     let rafId = 0;
     let lastStage: 0 | 1 | 2 | 3 = 0;
+    let unlocked = false;
+    let fallbackAutoPlayed = false;
 
     const computeStage = (progress: number): 0 | 1 | 2 | 3 => {
-      if (progress >= 0.72) return 3;
-      if (progress >= 0.45) return 2;
-      if (progress >= 0.18) return 1;
+      if (progress >= 0.68) return 3;
+      if (progress >= 0.4) return 2;
+      if (progress >= 0.14) return 1;
       return 0;
     };
 
     const syncTargetProgress = () => {
       const rect = runwayEl.getBoundingClientRect();
-      const maxScroll = Math.max(1, runwayEl.offsetHeight - window.innerHeight * 0.72);
-      const traveled = Math.min(maxScroll, Math.max(0, -rect.top + 80));
+      const maxScroll = Math.max(1, runwayEl.offsetHeight - window.innerHeight);
+      const traveled = Math.min(maxScroll, Math.max(0, -rect.top));
       targetProgress = Math.min(1, Math.max(0, traveled / maxScroll));
     };
 
-    const tick = () => {
-      currentProgress += (targetProgress - currentProgress) * 0.16;
+    const applySeek = () => {
+      if (
+        videoEl.readyState < 1 ||
+        !Number.isFinite(videoEl.duration) ||
+        videoEl.duration <= 0
+      ) {
+        return;
+      }
+      const desiredTime = Math.min(
+        videoEl.duration - 0.01,
+        Math.max(0, currentProgress * videoEl.duration)
+      );
+      if (!videoEl.seeking && Math.abs(videoEl.currentTime - desiredTime) > 0.012) {
+        videoEl.currentTime = desiredTime;
+      }
+    };
 
-      if (Math.abs(targetProgress - currentProgress) < 0.001) {
+    const tick = () => {
+      currentProgress += (targetProgress - currentProgress) * 0.24;
+
+      if (Math.abs(targetProgress - currentProgress) < 0.002) {
         currentProgress = targetProgress;
       }
 
-      if (
-        videoEl.readyState >= 1 &&
-        Number.isFinite(videoEl.duration) &&
-        videoEl.duration > 0
-      ) {
-        const nextTime = currentProgress * videoEl.duration;
-        if (Math.abs(videoEl.currentTime - nextTime) > 0.015) {
-          videoEl.currentTime = nextTime;
-        }
-      }
+      applySeek();
 
       const nextStage = computeStage(currentProgress);
       if (nextStage !== lastStage) {
@@ -83,11 +99,40 @@ export function HeroVideoStage() {
         setScrollStage(nextStage);
       }
 
-      if (Math.abs(targetProgress - currentProgress) >= 0.001) {
+      // Mobile fallback: if a mobile browser blocks currentTime scrubbing while scrolled,
+      // play the video forward cleanly once scrolled past stage 1.
+      if (
+        !fallbackAutoPlayed &&
+        currentProgress > 0.16 &&
+        videoEl.currentTime < 0.05 &&
+        videoEl.paused
+      ) {
+        fallbackAutoPlayed = true;
+        videoEl.play().catch(() => {});
+      }
+
+      if (Math.abs(targetProgress - currentProgress) >= 0.002) {
         rafId = requestAnimationFrame(tick);
       } else {
         rafId = 0;
       }
+    };
+
+    const unlockDecoder = () => {
+      if (unlocked) return;
+      unlocked = true;
+      if (videoEl.readyState === 0) {
+        videoEl.load();
+      }
+      videoEl
+        .play()
+        .then(() => {
+          videoEl.pause();
+          applySeek();
+        })
+        .catch(() => {
+          // Browsers without autoplay permission still scrub on metadata load
+        });
     };
 
     const onScrollOrResize = () => {
@@ -97,122 +142,166 @@ export function HeroVideoStage() {
       }
     };
 
-    const onMetadataLoaded = () => {
-      videoEl.pause();
-      syncTargetProgress();
-      videoEl.currentTime = targetProgress * (videoEl.duration || 0);
+    const onSeeked = () => {
+      applySeek();
     };
 
-    videoEl.addEventListener("loadedmetadata", onMetadataLoaded);
+    const onLoadedData = () => {
+      videoEl.pause();
+      syncTargetProgress();
+      currentProgress = targetProgress;
+      applySeek();
+    };
+
+    videoEl.addEventListener("loadeddata", onLoadedData);
+    videoEl.addEventListener("seeked", onSeeked);
     window.addEventListener("scroll", onScrollOrResize, { passive: true });
     window.addEventListener("resize", onScrollOrResize, { passive: true });
+    window.addEventListener("touchstart", unlockDecoder, { once: true, passive: true });
+    window.addEventListener("pointerdown", unlockDecoder, { once: true, passive: true });
 
     syncTargetProgress();
     rafId = requestAnimationFrame(tick);
 
     return () => {
       cancelAnimationFrame(rafId);
-      videoEl.removeEventListener("loadedmetadata", onMetadataLoaded);
+      videoEl.removeEventListener("loadeddata", onLoadedData);
+      videoEl.removeEventListener("seeked", onSeeked);
       window.removeEventListener("scroll", onScrollOrResize);
       window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("touchstart", unlockDecoder);
+      window.removeEventListener("pointerdown", unlockDecoder);
     };
   }, []);
 
   return (
-    <div
-      ref={runwayRef}
-      className="hero-video-runway relative mx-auto mt-6 w-full max-w-6xl sm:mt-8"
-    >
-      <div className="sticky top-4 flex flex-col gap-4 sm:top-6">
-        {/* Scroll-scrubbed 16:9 widescreen hero video frame */}
-        <div className="relative overflow-hidden rounded-[1.5rem] border border-[#132227]/12 bg-[#0F1C20] shadow-[0_28px_65px_-22px_rgba(19,34,39,0.55)] sm:rounded-[2.25rem]">
+    <div ref={runwayRef} className="hero-video-runway relative w-full">
+      {/* Full-screen pinned viewport: responsive column on mobile, full-bleed edge-to-edge on desktop */}
+      <div className="sticky top-0 flex h-[100dvh] w-full flex-col justify-between overflow-hidden bg-[#D9D8D3] text-[#132227]">
+        {/* Top Navbar floating cleanly over the upper studio wall */}
+        <div className="relative z-20 mx-auto w-full max-w-6xl shrink-0 px-4 pt-3 sm:px-6 sm:pt-4">
+          {headerSlot}
+          <h1 id="hero-heading" className="sr-only">
+            Your business deserves modern software and design — HexaDev Solutions
+          </h1>
+        </div>
+
+        {/* Video: cleanly framed in flex flow on mobile (<md) so it never collides, full-screen absolute on desktop (md+) */}
+        <div className="relative my-auto w-full shrink-0 md:static">
           <video
             ref={videoRef}
-            src="/videos/hero-video.mp4"
+            src="/videos/Hero.mp4"
             width={1920}
             height={1080}
             muted
             playsInline
             preload="auto"
             aria-hidden="true"
-            className="block aspect-video w-full object-cover"
+            className="block aspect-video w-full object-contain object-center md:absolute md:inset-0 md:aspect-auto md:h-full md:w-full md:object-cover md:object-[50%_50%]"
           />
+        </div>
 
-          {/* Subtle bottom gradient for crisp foreground legibility */}
+        {/* Bottom Overlay Dock: Initial scroll prompt -> Progressive content reveals */}
+        <div className="pointer-events-none relative z-20 mx-auto w-full max-w-6xl shrink-0 px-4 pb-4 sm:px-6 sm:pb-6">
+          {/* Initial closed-laptop scroll hint */}
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0F1C20]/85 via-[#0F1C20]/25 to-transparent"
-            aria-hidden="true"
-          />
-
-          {/* Initial scroll prompt visible at frame 0 */}
-          <div
-            className={`pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4 transition-opacity duration-300 sm:bottom-6 ${
-              scrollStage === 0 ? "opacity-100" : "opacity-0"
-            }`}
+            className={`mb-2 flex justify-center transition-all duration-300 ${scrollStage === 0
+              ? "translate-y-0 opacity-100"
+              : "pointer-events-none -translate-y-2 opacity-0"
+              }`}
           >
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#132227]/85 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#132227]/15 bg-[#132227] px-4 py-2 text-xs font-semibold text-white shadow-lg">
               <HexagonIcon className="size-3.5 text-[#00A859]" />
-              <span>Scroll down to reveal HexaDev Studio</span>
+              <span>Scroll down to open HexaDev Studio</span>
               <span aria-hidden="true">↓</span>
             </span>
           </div>
 
-          {/* Desktop overlaid progressive content cards inside the video frame */}
-          <div className="pointer-events-none absolute inset-x-4 bottom-4 hidden grid-cols-12 items-end gap-4 lg:grid sm:inset-x-6 sm:bottom-6">
-            <div className="col-span-4">
+          {/* Desktop edge-framed reveal cards so the center laptop screen stays unobstructed */}
+          <div className="hidden grid-cols-12 items-end gap-4 lg:grid">
+            <div className="col-span-3">
               <VideoRevealCard
                 badge="01 • Web & Mobile"
-                title="Full-Stack Applications"
-                description="Next.js web apps, Android & iOS mobile builds engineered for speed, SEO, and AEO."
+                title="Full-Stack Apps"
+                description="Next.js web apps, iOS & Android mobile builds with SEO & AEO."
                 visible={scrollStage >= 1}
                 tone="dark"
               />
             </div>
 
             <div
-              className={`pointer-events-auto col-span-4 flex flex-col items-center gap-2.5 pb-1 text-center transition-all duration-500 ${
-                scrollStage >= 3
-                  ? "translate-y-0 opacity-100"
-                  : "pointer-events-none translate-y-4 opacity-0"
-              }`}
+              className={`col-span-6 flex flex-col items-center gap-2 pb-0.5 text-center transition-all duration-500 ${scrollStage >= 3
+                ? "pointer-events-auto translate-y-0 opacity-100"
+                : "pointer-events-none translate-y-4 opacity-0"
+                }`}
             >
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#00A859] px-3 py-1 text-[11px] font-bold tracking-wide text-white uppercase shadow-md">
-                <HexagonIcon className="size-3" />
-                <span>Unique • Fast Delivery • 24×7 Support</span>
-              </span>
-              <ActionPillButton href="#contact" variant="white" withArrowBadge>
-                Launch With HexaDev
-              </ActionPillButton>
+              <HexagonBadge
+                label={`${SITE_CONFIG.tagline} • Web, Mobile & Windows`}
+                tone="emerald"
+              />
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <ActionPillButton href="#contact" variant="emerald" withArrowBadge>
+                  Start Your Project
+                </ActionPillButton>
+                <ActionPillButton href="#services" variant="dark">
+                  Explore Services
+                </ActionPillButton>
+              </div>
             </div>
 
-            <div className="col-span-4">
+            <div className="col-span-3">
               <VideoRevealCard
-                badge="02 • Windows & Creative"
-                title="Desktop, Design & Video"
-                description="Custom Windows POS software, graphic designing, and commercial video editing."
+                badge="02 • Windows & Media"
+                title="Desktop & Creative"
+                description="Windows POS software, graphic design & video editing 24×7."
                 visible={scrollStage >= 2}
                 tone="light"
               />
             </div>
           </div>
-        </div>
 
-        {/* Mobile & Tablet progressive reveal cards cleanly below the 16:9 video */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:hidden">
-          <VideoRevealCard
-            badge="01 • Web & Mobile"
-            title="Full-Stack Applications"
-            description="Next.js websites, iOS & Android apps engineered for speed and growth."
-            visible={scrollStage >= 1}
-            tone="dark"
-          />
-          <VideoRevealCard
-            badge="02 • Windows & Creative"
-            title="Desktop, Design & Video"
-            description="Custom Windows software, graphic designing, and video editing with 24×7 support."
-            visible={scrollStage >= 2}
-            tone="light"
-          />
+          {/* Mobile / Tablet compact reveal dock */}
+          <div className="flex flex-col gap-2 lg:hidden">
+            <div className="grid grid-cols-2 gap-2">
+              <VideoRevealCard
+                badge="Web & Mobile"
+                title="Full-Stack Apps"
+                description="Next.js, iOS & Android."
+                visible={scrollStage >= 1}
+                tone="dark"
+              />
+              <VideoRevealCard
+                badge="Windows & Media"
+                title="Desktop & Design"
+                description="POS, Graphics & Video."
+                visible={scrollStage >= 2}
+                tone="light"
+              />
+            </div>
+
+            <div
+              className={`flex flex-wrap items-center justify-center gap-2 pt-0.5 transition-all duration-500 ${scrollStage >= 3
+                ? "pointer-events-auto translate-y-0 opacity-100"
+                : "pointer-events-none translate-y-3 opacity-0"
+                }`}
+            >
+              <ActionPillButton
+                href="#contact"
+                variant="emerald"
+                withArrowBadge
+                className="min-h-10 px-4 py-2 text-xs"
+              >
+                Start Your Project
+              </ActionPillButton>
+              <ActionPillButton
+                href="#services"
+                variant="dark"
+                className="min-h-10 px-4 py-2 text-xs"
+              >
+                Explore Services
+              </ActionPillButton>
+            </div>
+          </div>
         </div>
       </div>
     </div>

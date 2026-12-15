@@ -64,9 +64,6 @@ body {
   background-color: #132227;
   box-shadow: 0 24px 50px -15px rgba(0, 0, 0, 0.65);
   overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
   z-index: 60;
 }
 
@@ -80,34 +77,8 @@ body {
   display: none;
 }
 
-.site-header.is-wide .menu-button {
-  display: none;
-}
-
-.site-header.is-wide .site-menu {
-  position: static;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 0.35rem;
-  inline-size: auto;
-  max-inline-size: none;
-  block-size: auto;
-  max-block-size: none;
-  overflow: visible;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.site-header.is-wide .site-menu::backdrop {
-  display: none;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .site-header:not(.is-wide) .site-menu {
+  .site-header .site-menu {
     transition:
       opacity 0.2s ease,
       translate 0.2s ease,
@@ -116,7 +87,7 @@ body {
     transition-behavior: allow-discrete;
   }
 
-  .site-header:not(.is-wide) .site-menu:is(:popover-open, .\:popover-open) {
+  .site-header .site-menu:is(:popover-open, .\:popover-open) {
     opacity: 1;
     translate: 0 0;
 
@@ -131,14 +102,14 @@ body {
    Scroll-Scrubbed Hero Video Runway
    ============================================================================ */
 .hero-video-runway {
-  min-block-size: 620px;
-  block-size: clamp(640px, 165dvh, 1400px);
+  min-block-size: 180dvh;
+  block-size: 230dvh;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-video-runway {
     block-size: auto;
-    min-block-size: 0;
+    min-block-size: 100dvh;
   }
 }
 
