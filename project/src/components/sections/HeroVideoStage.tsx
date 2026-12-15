@@ -50,7 +50,7 @@ export function HeroVideoStage({ headerSlot }: HeroVideoStageProps) {
     let currentProgress = 0;
     let rafId = 0;
     let lastStage: 0 | 1 | 2 | 3 = 0;
-    let unlocked = false;
+    let decoderPrimed = false;
     let fallbackAutoPlayed = false;
 
     const computeStage = (progress: number): 0 | 1 | 2 | 3 => {
@@ -76,10 +76,10 @@ export function HeroVideoStage({ headerSlot }: HeroVideoStageProps) {
         return;
       }
       const desiredTime = Math.min(
-        videoEl.duration - 0.01,
+        videoEl.duration - 0.02,
         Math.max(0, currentProgress * videoEl.duration)
       );
-      if (!videoEl.seeking && Math.abs(videoEl.currentTime - desiredTime) > 0.012) {
+      if (!videoEl.seeking && Math.abs(videoEl.currentTime - desiredTime) > 0.015) {
         videoEl.currentTime = desiredTime;
       }
     };
@@ -99,8 +99,6 @@ export function HeroVideoStage({ headerSlot }: HeroVideoStageProps) {
         setScrollStage(nextStage);
       }
 
-      // Mobile fallback: if a mobile browser blocks currentTime scrubbing while scrolled,
-      // play the video forward cleanly once scrolled past stage 1.
       if (
         !fallbackAutoPlayed &&
         currentProgress > 0.16 &&
@@ -108,7 +106,7 @@ export function HeroVideoStage({ headerSlot }: HeroVideoStageProps) {
         videoEl.paused
       ) {
         fallbackAutoPlayed = true;
-        videoEl.play().catch(() => {});
+        videoEl.play().catch(() => { });
       }
 
       if (Math.abs(targetProgress - currentProgress) >= 0.002) {
@@ -118,21 +116,44 @@ export function HeroVideoStage({ headerSlot }: HeroVideoStageProps) {
       }
     };
 
+    // On iOS Safari, autoPlay primes the hardware decoder so frame 0 actually paints.
+    // As soon as playback starts, pause immediately at the scroll-synced time (0 at top).
+    const onFirstPlaying = () => {
+      if (decoderPrimed) return;
+      decoderPrimed = true;
+      if (!fallbackAutoPlayed) {
+        videoEl.pause();
+        syncTargetProgress();
+        currentProgress = targetProgress;
+        applySeek();
+      }
+    };
+
     const unlockDecoder = () => {
-      if (unlocked) return;
-      unlocked = true;
+      if (decoderPrimed) return;
       if (videoEl.readyState === 0) {
         videoEl.load();
       }
       videoEl
         .play()
         .then(() => {
-          videoEl.pause();
-          applySeek();
+          if (!fallbackAutoPlayed) {
+            decoderPrimed = true;
+            videoEl.pause();
+            applySeek();
+          }
         })
-        .catch(() => {
-          // Browsers without autoplay permission still scrub on metadata load
-        });
+        .catch(() => {});
+    };
+
+    const onTimeUpdate = () => {
+      if (
+        fallbackAutoPlayed &&
+        Number.isFinite(videoEl.duration) &&
+        videoEl.currentTime >= videoEl.duration - 0.08
+      ) {
+        videoEl.pause();
+      }
     };
 
     const onScrollOrResize = () => {
@@ -147,14 +168,18 @@ export function HeroVideoStage({ headerSlot }: HeroVideoStageProps) {
     };
 
     const onLoadedData = () => {
-      videoEl.pause();
+      if (!fallbackAutoPlayed) {
+        videoEl.pause();
+      }
       syncTargetProgress();
       currentProgress = targetProgress;
       applySeek();
     };
 
+    videoEl.addEventListener("playing", onFirstPlaying);
     videoEl.addEventListener("loadeddata", onLoadedData);
     videoEl.addEventListener("seeked", onSeeked);
+    videoEl.addEventListener("timeupdate", onTimeUpdate);
     window.addEventListener("scroll", onScrollOrResize, { passive: true });
     window.addEventListener("resize", onScrollOrResize, { passive: true });
     window.addEventListener("touchstart", unlockDecoder, { once: true, passive: true });
@@ -165,8 +190,10 @@ export function HeroVideoStage({ headerSlot }: HeroVideoStageProps) {
 
     return () => {
       cancelAnimationFrame(rafId);
+      videoEl.removeEventListener("playing", onFirstPlaying);
       videoEl.removeEventListener("loadeddata", onLoadedData);
       videoEl.removeEventListener("seeked", onSeeked);
+      videoEl.removeEventListener("timeupdate", onTimeUpdate);
       window.removeEventListener("scroll", onScrollOrResize);
       window.removeEventListener("resize", onScrollOrResize);
       window.removeEventListener("touchstart", unlockDecoder);
@@ -186,18 +213,19 @@ export function HeroVideoStage({ headerSlot }: HeroVideoStageProps) {
           </h1>
         </div>
 
-        {/* Video: cleanly framed in flex flow on mobile (<md) so it never collides, full-screen absolute on desktop (md+) */}
+        {/* Video: prominent 4:3 crop on mobile (<md) with autoPlay decoder priming, full-screen absolute on desktop (md+) */}
         <div className="relative my-auto w-full shrink-0 md:static">
           <video
             ref={videoRef}
             src="/videos/Hero.mp4"
             width={1920}
             height={1080}
+            autoPlay
             muted
             playsInline
             preload="auto"
             aria-hidden="true"
-            className="block aspect-video w-full object-contain object-center md:absolute md:inset-0 md:aspect-auto md:h-full md:w-full md:object-cover md:object-[50%_50%]"
+            className="block aspect-[4/3] w-full object-cover object-center md:absolute md:inset-0 md:aspect-auto md:h-full md:w-full md:object-cover md:object-[50%_50%]"
           />
         </div>
 
